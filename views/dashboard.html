@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard - Job Portal</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: #f4f6f9;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+      }
+      header {
+        background: #2c3e50;
+        color: white;
+        padding: 20px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+      }
+      .logout-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: #e74c3c;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .login-form,
+      .dashboard {
+        padding: 30px;
+      }
+      .hidden {
+        display: none;
+      }
+      input,
+      button {
+        padding: 12px;
+        margin: 10px 0;
+        width: 100%;
+        border-radius: 5px;
+        border: 1px solid #ddd;
+        box-sizing: border-box;
+      }
+      button {
+        background: #3498db;
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      button:hover {
+        background: #2980b9;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        padding: 15px;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+      }
+      th {
+        background: #ecf0f1;
+        font-weight: 600;
+      }
+      .status-pending {
+        color: #f39c12;
+        font-weight: bold;
+      }
+      .status-accepted {
+        color: #27ae60;
+        font-weight: bold;
+      }
+      .status-rejected {
+        color: #e74c3c;
+        font-weight: bold;
+      }
+      .btn-accept {
+        background: #27ae60;
+        color: white;
+        border: none;
+        padding: 8px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        margin-right: 5px;
+      }
+      .btn-reject {
+        background: #e74c3c;
+        color: white;
+      }
+      .btn-accept:hover {
+        background: #1e8449;
+      }
+      .btn-reject:hover {
+        background: #c0392b;
+      }
+      .resume-link {
+        color: #3498db;
+        text-decoration: underline;
+      }
+      .message {
+        padding: 15px;
+        margin: 20px 0;
+        border-radius: 5px;
+        text-align: center;
+      }
+      .success {
+        background: #d5f5e3;
+        color: #27ae60;
+      }
+      .error {
+        background: #fadbd8;
+        color: #e74c3c;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Admin Dashboard</h1>
+        <button class="logout-btn hidden" id="logoutBtn">Logout</button>
+      </header>
+
+      <!-- Login Form -->
+      <div id="loginSection" class="login-form">
+        <h2>Admin Login</h2>
+        <input type="text" id="username" placeholder="Username" required />
+        <input type="password" id="password" placeholder="Password" required />
+        <button onclick="login()">Login</button>
+        <p id="loginMessage"></p>
+      </div>
+
+      <!-- Dashboard -->
+      <div id="dashboardSection" class="dashboard hidden">
+        <h2>Job Applications</h2>
+        <div id="message"></div>
+        <table id="applicationsTable">
+          <thead>
+            <tr>
+              <th>Full Name</th>
+              <th>Email</th>
+              <th>Job Title</th>
+              <th>Applied On</th>
+              <th>Resume</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="applicationsBody">
+            <!-- Filled by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const API_BASE = "http://localhost:5000/api";
+
+      // Check if already logged in (session active)
+      async function checkAuth() {
+        try {
+          const res = await fetch(`${API_BASE}/admin/applications`, {
+            credentials: "include",
+          });
+          if (res.ok) {
+            showDashboard();
+            loadApplications();
+          }
+        } catch (err) {
+          showLogin();
+        }
+      }
+
+      async function login() {
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+        const msg = document.getElementById("loginMessage");
+
+        if (!username || !password) {
+          msg.innerHTML =
+            "<span class='error'>Please enter username and password</span>";
+          return;
+        }
+
+        try {
+          const res = await fetch(`${API_BASE}/admin/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ username, password }),
+          });
+
+          const data = await res.json();
+          if (data.success) {
+            showDashboard();
+            loadApplications();
+          } else {
+            msg.innerHTML = `<span class='error'>${data.message}</span>`;
+          }
+        } catch (err) {
+          msg.innerHTML = "<span class='error'>Network error</span>";
+        }
+      }
+
+      async function logout() {
+        await fetch(`${API_BASE}/admin/logout`, {
+          method: "POST",
+          credentials: "include",
+        });
+        showLogin();
+        document.getElementById("applicationsBody").innerHTML = "";
+      }
+
+      async function loadApplications() {
+        try {
+          const res = await fetch(`${API_BASE}/admin/applications`, {
+            credentials: "include",
+          });
+          const data = await res.json();
+
+          if (!data.success) {
+            alert("Session expired. Please login again.");
+            showLogin();
+            return;
+          }
+
+          const tbody = document.getElementById("applicationsBody");
+          tbody.innerHTML = "";
+
+          if (data.data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px;">No applications yet.</td></tr>`;
+            return;
+          }
+
+          data.data.forEach((app) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+            <td>${app.fullName}</td>
+            <td>${app.email}</td>
+            <td>${app.jobId?.title || "Unknown Job"}</td>
+            <td>${new Date(app.appliedAt).toLocaleDateString()}</td>
+            <td><a href="${
+              app.resumeUrl
+            }" target="_blank" class="resume-link">View Resume</a></td>
+            <td class="status-${app.status}">${app.status.toUpperCase()}</td>
+            <td>
+              ${
+                app.status === "pending"
+                  ? `
+                <button class="btn-accept" onclick="updateStatus('${app._id}', 'accepted')">Accept</button>
+                <button class="btn-reject" onclick="updateStatus('${app._id}', 'rejected')">Reject</button>
+              `
+                  : "<em>Processed</em>"
+              }
+            </td>
+          `;
+            tbody.appendChild(tr);
+          });
+        } catch (err) {
+          document.getElementById("message").innerHTML =
+            "<div class='error'>Failed to load applications</div>";
+        }
+      }
+
+      async function updateStatus(id, status) {
+        try {
+          const res = await fetch(
+            `${API_BASE}/admin/applications/${id}/status`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ status }),
+            },
+          );
+
+          const data = await res.json();
+          const msgDiv = document.getElementById("message");
+
+          if (data.success) {
+            msgDiv.innerHTML = `<div class='success'>Application ${status}!</div>`;
+            loadApplications(); // Refresh list
+            setTimeout(() => (msgDiv.innerHTML = ""), 3000);
+          } else {
+            msgDiv.innerHTML = `<div class='error'>${data.message}</div>`;
+          }
+        } catch (err) {
+          document.getElementById("message").innerHTML =
+            "<div class='error'>Update failed</div>";
+        }
+      }
+
+      function showDashboard() {
+        document.getElementById("loginSection").classList.add("hidden");
+        document.getElementById("dashboardSection").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+      }
+
+      function showLogin() {
+        document.getElementById("loginSection").classList.remove("hidden");
+        document.getElementById("dashboardSection").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+      }
+
+      // Event Listeners
+      document.getElementById("logoutBtn").onclick = logout;
+
+      // On page load
+      checkAuth();
+    </script>
+
+    <!-- Job post  -->
+    <div class="card mt-5 shadow">
+      <div class="card-header bg-primary text-white">
+        <h4 class="mb-0">Post a New Job</h4>
+      </div>
+      <div class="card-body">
+        <form id="postJobForm">
+          <div class="row">
+            <div class="col-md-12 mb-3">
+              <label class="form-label fw-bold"
+                >Job Title <span class="text-danger">*</span></label
+              >
+              <input type="text" name="title" class="form-control" required />
+            </div>
+
+            <div class="col-md-12 mb-3">
+              <label class="form-label fw-bold"
+                >Description <span class="text-danger">*</span></label
+              >
+              <textarea
+                name="description"
+                class="form-control"
+                rows="5"
+                required
+              ></textarea>
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Location</label>
+              <input
+                type="text"
+                name="location"
+                class="form-control"
+                value="Remote"
+              />
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Salary</label>
+              <input
+                type="text"
+                name="salary"
+                class="form-control"
+                placeholder="$100 - $200"
+              />
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Job Type</label>
+              <select name="type" class="form-select">
+                <option value="Full-Time">Full-Time</option>
+                <option value="Part-Time">Part-Time</option>
+                <option value="Contract">Contract</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-success btn-lg w-100 mt-3">
+            Post New Job
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- JavaScript for submitting the form -->
+    <script>
+      document
+        .getElementById("postJobForm")
+        ?.addEventListener("submit", async function (e) {
+          e.preventDefault();
+
+          const formData = new FormData(this);
+          const job = Object.fromEntries(formData);
+
+          try {
+            const response = await fetch("http://localhost:5000/api/jobs", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(job),
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+              alert("Job posted successfully!");
+              this.reset(); // clear form
+              // Optional: refresh applications or jobs list
+            } else {
+              alert("Error: " + (result.message || "Failed to post job"));
+            }
+          } catch (err) {
+            alert("Network error - check if server is running");
+            console.error(err);
+          }
+        });
+    </script>
+    <script>
+      document
+        .getElementById("postJobForm")
+        ?.addEventListener("submit", async function (e) {
+          e.preventDefault();
+
+          const formData = new FormData(this);
+          const job = Object.fromEntries(formData);
+
+          const messageDiv = document.getElementById("postMessage");
+          messageDiv.innerHTML =
+            '<div class="alert alert-info">Posting job...</div>';
+
+          try {
+            const response = await fetch(
+              "http://localhost:5000/api/admin/jobs",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify(job),
+              },
+            );
+
+            const result = await response.json();
+
+            if (result.success) {
+              messageDiv.innerHTML = `
+          <div class="alert alert-success">
+            <strong>Successfully posted!</strong><br>
+            Job title: ${job.title}<br>
+            Redirecting to view the new job...
+          </div>
+        `;
+
+              // Wait 2 seconds so user can read the success message
+              setTimeout(() => {
+                window.location.href = `/job-detail.html?id=${result.jobId}`;
+              }, 2000);
+            } else {
+              messageDiv.innerHTML = `
+          <div class="alert alert-danger">
+            Error: ${result.message || "Failed to post job"}
+          </div>
+        `;
+            }
+          } catch (err) {
+            messageDiv.innerHTML = `
+        <div class="alert alert-danger">
+          Network error - check if server is running
+        </div>
+      `;
+            console.error(err);
+          }
+        });
+    </script>
+  </body>
+</html>

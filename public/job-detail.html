@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Detail - Belay Tech</title>
+
+    <!-- Fonts & Icons -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600&family=Inter:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+
+    <!-- Bootstrap + AOS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet" />
+
+    <style>
+      .text-orange {
+        color: #ff6b35;
+      }
+      .btn-orange {
+        background: #ff6b35;
+        border: none;
+        padding: 12px 32px;
+        font-weight: 600;
+        border-radius: 50px;
+        transition: all 0.3s;
+      }
+      .btn-orange:hover {
+        background: #e55a2b;
+      }
+      .job-section {
+        margin-bottom: 100px;
+      }
+      .spinner-border {
+        width: 1.4rem;
+        height: 1.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar fixed-top bg-white shadow-sm py-3">
+      <div class="container">
+        <a href="index.html" class="navbar-brand fw-bold text-orange fs-4"
+          >Belay Tech</a
+        >
+        <div>
+          <a href="job-list.html" class="btn btn-outline-primary me-3"
+            >All Jobs</a
+          >
+        </div>
+      </div>
+    </nav>
+
+    <!-- Job Content -->
+    <section class="py-5" style="margin-top: 100px">
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-9" id="jobDetailContainer">
+            <div class="text-center py-5">
+              <div class="spinner-border text-orange" role="status"></div>
+              <p class="mt-3 text-muted">Loading job details...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apply Modal -->
+    <div class="modal fade" id="applyModal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header border-0">
+            <h5 class="modal-title fw-bold" id="modalTitle">Apply for Job</h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <!-- Form injected here -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+    <script>
+      AOS.init({ duration: 800, once: true });
+
+      document.addEventListener("DOMContentLoaded", async () => {
+        const container = document.getElementById("jobDetailContainer");
+
+        // Get job ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const jobId = urlParams.get("id");
+
+        // Improved check for missing or invalid jobId
+        if (!jobId || jobId.length !== 24 || !/^[0-9a-fA-F]{24}$/.test(jobId)) {
+          container.innerHTML = `
+          <div class="alert alert-warning text-center p-5 mt-5">
+            <h4>Invalid or missing job ID</h4>
+            <p>Please use a correct link like:<br>
+              <code>http://localhost:5000/job-detail.html?id=69525c4eab51598b296f0f53</code></p>
+            <a href="job-list.html" class="btn btn-primary mt-3">Back to All Jobs</a>
+          </div>`;
+          return;
+        }
+
+        // Loading job from API
+        try {
+          const res = await fetch(`http://localhost:5000/api/jobs/${jobId}`);
+          if (!res.ok) {
+            throw new Error(
+              res.status === 404 ? "Job not found" : "Server error"
+            );
+          }
+
+          const { success, data: job } = await res.json();
+          if (!success || !job) {
+            throw new Error("Failed to load job details");
+          }
+
+          // Format date
+          const postedDate = new Date(job.createdAt);
+          const formattedDate = postedDate.toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          });
+
+          container.innerHTML = `
+          <div class="card shadow border-0" data-aos="fade-up">
+            <div class="card-body p-5">
+              <div class="text-center mb-5">
+                <h1 class="fw-bold text-orange">${job.title}</h1>
+                <p class="lead text-muted">at <strong>Belay Tech</strong></p>
+              </div>
+
+              <div class="d-flex flex-wrap gap-3 justify-content-center mb-5">
+                <span class="badge bg-primary fs-6 px-4 py-2"><i class="bi bi-geo-alt me-1"></i> ${job.location}</span>
+                <span class="badge bg-success fs-6 px-4 py-2"><i class="bi bi-clock me-1"></i> ${job.type}</span>
+                <span class="badge bg-info fs-6 px-4 py-2"><i class="bi bi-currency-dollar me-1"></i> ${job.salary}</span>
+                <span class="badge bg-warning fs-6 px-4 py-2"><i class="bi bi-calendar me-1"></i> Posted ${formattedDate}</span>
+              </div>
+
+              <hr class="my-5">
+
+              <h4 class="fw-bold mb-3">Job Description</h4>
+              <p class="lead text-muted">${job.description}</p>
+
+              <div class="text-center mt-5">
+                <button class="btn btn-orange btn-lg px-5 fw-bold" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#applyModal">
+                  Apply Now
+                </button>
+              </div>
+
+              <div class="alert alert-info mt-5 border-start border-primary border-5">
+                <strong>Note:</strong> Only shortlisted candidates will be contacted within 7 days.
+              </div>
+            </div>
+          </div>
+        `;
+
+          // Apply Modal + Submission
+          const applyModal = document.getElementById("applyModal");
+          applyModal.addEventListener("show.bs.modal", function () {
+            const title = this.querySelector("#modalTitle");
+            const body = this.querySelector(".modal-body");
+
+            title.textContent = `Apply for ${job.title}`;
+
+            body.innerHTML = `
+            <form id="applyForm" novalidate>
+              <div class="mb-3">
+                <label class="form-label fw-bold">Full Name <span class="text-danger">*</span></label>
+                <input type="text" name="fullName" class="form-control form-control-lg" required minlength="3">
+                <div class="invalid-feedback">At least 3 characters required</div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-bold">Email <span class="text-danger">*</span></label>
+                <input type="email" name="email" class="form-control form-control-lg" required>
+                <div class="invalid-feedback">Please enter a valid email</div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label fw-bold">Resume (PDF only, max 5MB) <span class="text-danger">*</span></label>
+                <input type="file" name="resume" class="form-control form-control-lg" accept=".pdf" required>
+                <div class="invalid-feedback">PDF file under 5MB required</div>
+              </div>
+
+              <input type="hidden" name="jobId" value="${jobId}">
+
+              <button type="submit" class="btn btn-orange btn-lg w-100 fw-bold" id="submitBtn">
+                <span id="submitText">Submit Application</span>
+                <span id="loadingSpinner" class="spinner-border spinner-border-sm ms-2 d-none"></span>
+              </button>
+            </form>
+            <div id="formMessage" class="mt-4 text-center"></div>
+          `;
+
+            const form = document.getElementById("applyForm");
+            const submitBtn = document.getElementById("submitBtn");
+            const submitText = document.getElementById("submitText");
+            const loading = document.getElementById("loadingSpinner");
+            const message = document.getElementById("formMessage");
+
+            form.addEventListener("submit", async (e) => {
+              e.preventDefault();
+              message.innerHTML = "";
+
+              let valid = true;
+              form
+                .querySelectorAll(".is-invalid")
+                .forEach((el) => el.classList.remove("is-invalid"));
+
+              if (form.fullName.value.trim().length < 3) {
+                form.fullName.classList.add("is-invalid");
+                valid = false;
+              }
+              if (!form.email.checkValidity()) {
+                form.email.classList.add("is-invalid");
+                valid = false;
+              }
+              const file = form.resume.files[0];
+              if (
+                !file ||
+                file.type !== "application/pdf" ||
+                file.size > 5 * 1024 * 1024
+              ) {
+                form.resume.classList.add("is-invalid");
+                valid = false;
+              }
+
+              if (!valid) return;
+
+              submitText.classList.add("d-none");
+              loading.classList.remove("d-none");
+              submitBtn.disabled = true;
+
+              try {
+                const formData = new FormData(form);
+                const response = await fetch(
+                  "http://localhost:5000/api/apply",
+                  {
+                    method: "POST",
+                    body: formData,
+                  }
+                );
+
+                const result = await response.json();
+
+                if (result.success) {
+                  body.innerHTML = `
+                  <div class="text-center py-5">
+                    <i class="bi bi-check-circle-fill text-success" style="font-size: 5rem;"></i>
+                    <h4 class="mt-4 fw-bold text-success">Application Submitted!</h4>
+                    <p class="text-muted mt-3">Thank you! We'll review it soon.</p>
+                    <button class="btn btn-outline-secondary mt-4" data-bs-dismiss="modal">Close</button>
+                  </div>
+                `;
+                } else {
+                  message.innerHTML = `<div class="alert alert-danger">${
+                    result.message || "Submission failed"
+                  }</div>`;
+                }
+              } catch (err) {
+                message.innerHTML = `<div class="alert alert-danger">Connection error. Server running?</div>`;
+              } finally {
+                submitText.classList.remove("d-none");
+                loading.classList.add("d-none");
+                submitBtn.disabled = false;
+              }
+            });
+          });
+        } catch (err) {
+          container.innerHTML = `
+          <div class="alert alert-danger text-center p-5 mt-5">
+            <h4>Error loading job</h4>
+            <p>${err.message || "Something went wrong. Please try again."}</p>
+            <a href="job-list.html" class="btn btn-primary mt-3">Back to All Jobs</a>
+          </div>`;
+        }
+      });
+    </script>
+  </body>
+</html>
